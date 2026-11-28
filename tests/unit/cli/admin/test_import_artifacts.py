@@ -12,22 +12,10 @@ from unittest.mock import MagicMock, patch
 import click
 import pretend
 import pytest
+import sqlalchemy
 
 from repository_service_tuf.cli.admin import import_artifacts
 from tests.conftest import invoke_command
-
-try:
-    import sqlalchemy  # noqa: F401
-
-    HAS_SQLALCHEMY = True
-except ModuleNotFoundError:
-    HAS_SQLALCHEMY = False
-
-require_sqlalchemy = pytest.mark.skipif(
-    not HAS_SQLALCHEMY,
-    reason="SQLAlchemy is not installed (run pip install .[sqlalchemy])",
-)
-
 
 SRC_PATH = "repository_service_tuf.cli.admin.import_artifacts"
 
@@ -209,7 +197,6 @@ class TestImportArtifactsFunctions:
                 succinct_roles,
             )
 
-    @require_sqlalchemy
     def test__import_csv_to_rstuf(self):
         fake_rstuf_files = pretend.stub(
             insert=pretend.call_recorder(lambda: None)
@@ -253,7 +240,6 @@ class TestImportArtifactsFunctions:
             pretend.call(),
         ]
 
-    @require_sqlalchemy
     def test__import_csv_to_rstuf_duplicate_artifacts(self):
         # Required to raise an exception type from import inside a function
         from sqlalchemy.exc import IntegrityError
@@ -349,7 +335,6 @@ class TestImportArtifactsFunctions:
 
 
 class TestImportArtifactsGroupCLI:
-    @require_sqlalchemy
     def test_import_artifacts(self, test_context):
         import_artifacts.bootstrap_status = pretend.call_recorder(
             lambda *a: {"data": {"bootstrap": True}, "message": "some msg"}
@@ -420,7 +405,6 @@ class TestImportArtifactsGroupCLI:
             )
         ]
 
-    @require_sqlalchemy
     def test_import_artifacts_no_api_server_config_no_param(self):
         args = [
             "--db-uri",
@@ -436,7 +420,6 @@ class TestImportArtifactsGroupCLI:
         assert result.exit_code == 1, result.output
         assert "Requires '--api-server' " in result.stderr
 
-    @require_sqlalchemy
     def test_import_artifacts_skip_publish_artifacts(self, test_context):
         # Required to properly mock functions imported inside import_artifacts
         import_artifacts.bootstrap_status = pretend.call_recorder(
@@ -532,7 +515,6 @@ class TestImportArtifactsGroupCLI:
         builtins.__import__ = real_import
         assert "pip install repository-service-tuf[sqlalchemy" in str(exc)
 
-    @require_sqlalchemy
     def test_import_artifacts_bootstrap_check_failed(self, test_context):
 
         import_artifacts.bootstrap_status = pretend.raiser(
@@ -559,7 +541,6 @@ class TestImportArtifactsGroupCLI:
         assert result.exit_code == 1
         assert "Server ERROR" in result.stderr, result.stderr
 
-    @require_sqlalchemy
     def test_import_artifacts_without_bootstrap(self, test_context):
 
         import_artifacts.bootstrap_status = pretend.call_recorder(
