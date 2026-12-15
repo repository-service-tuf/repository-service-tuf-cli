@@ -14,6 +14,7 @@ from repository_service_tuf.cli import (
 from repository_service_tuf.cli.artifact import artifact
 from repository_service_tuf.helpers.api_client import URL, send_payload
 from repository_service_tuf.helpers.cli import (
+    PayloadArtifactsHashes,
     create_artifact_add_payload_from_filepath,
 )
 
@@ -37,6 +38,15 @@ from repository_service_tuf.helpers.cli import (
     default=None,
 )
 @click.option(
+    "--hash-algorithm",
+    type=click.Choice(
+        [algorithm.value for algorithm in PayloadArtifactsHashes]
+    ),
+    default=PayloadArtifactsHashes.blake2b_256.value,
+    show_default=True,
+    help="Hash algorithm to use for the artifact.",
+)
+@click.option(
     "--api-server",
     help="URL to an RSTUF API.",
     required=False,
@@ -52,6 +62,7 @@ def add(
     context: Context,
     filepath: str,
     path: Optional[str],
+    hash_algorithm: str,
     api_server: Optional[str],
     headers: Optional[str],
 ) -> None:
@@ -60,8 +71,9 @@ def add(
 
     A POST /api/v1/artifacts/ request to the RSTUF API service is carried out,
     where:
-    - file info is discovered and added to the request payload. The blake2b-256
-    cryptographic hash function is used to hash the file.
+    - file info is discovered and added to the request payload
+    - blake2b-256 is the default hash algorithm; `--hash-algorithm` selects
+      another supported algorithm
     - `custom` key of the payload is an empty object
     - `path` key of the payload is defined by the user
     """
@@ -78,7 +90,9 @@ def add(
         )
 
     payload = create_artifact_add_payload_from_filepath(
-        filepath=filepath, path=path
+        filepath=filepath,
+        path=path,
+        hash_algorithm=PayloadArtifactsHashes(hash_algorithm),
     )
 
     task_id = send_payload(

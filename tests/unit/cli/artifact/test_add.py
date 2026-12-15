@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 
+import hashlib
 import os
 import tempfile
 
@@ -126,6 +127,35 @@ class TestAddArtifactInteraction:
                 command_name="Artifact Addition",
             )
         ]
+
+    def test_add_with_sha256(self, client, test_context):
+        artifact_path = "dummy-artifact"
+        input = [
+            artifact_path,
+            "--hash-algorithm",
+            "sha256",
+            "--api-server",
+            "fake-server",
+        ]
+
+        add.send_payload = pretend.call_recorder(lambda *a, **kw: "123")
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            prev_dir = os.getcwd()
+            os.chdir(tmp_dir)
+            try:
+                with open(artifact_path, "w") as artifact_file:
+                    artifact_file.write("Dummy Artifact")
+
+                result = client.invoke(add.add, input, obj=test_context)
+            finally:
+                os.chdir(prev_dir)
+
+        assert result.exit_code == 0, result.output
+        payload = add.send_payload.calls[0].kwargs["payload"]
+        assert payload["artifacts"][0]["info"]["hashes"] == {
+            "sha256": hashlib.sha256(b"Dummy Artifact").hexdigest()
+        }
 
     def test_add_without_api_server(self, client, test_context):
         artifact_path = "dummy-artifact"

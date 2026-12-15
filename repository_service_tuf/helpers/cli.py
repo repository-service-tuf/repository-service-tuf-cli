@@ -10,9 +10,8 @@ from typing import Any, Dict, List, Optional
 class PayloadArtifactsHashes(str, Enum):
     """The supported hashes of `ArtifactsInfo`"""
 
-    # TODO: Update if needed after https://github.com/repository-service-tuf/repository-service-tuf-api/issues/379  # noqa: E501
-
     blake2b_256 = "blake2b-256"
+    sha256 = "sha256"
 
 
 @dataclass
@@ -58,14 +57,20 @@ class DeletePayload:
         return asdict(self)
 
 
-def calculate_blake2b_256(filepath: str) -> str:
-    """Calculate the blake2b-256 hash of the given file
+def calculate_hash(
+    filepath: str, hash_algorithm: PayloadArtifactsHashes
+) -> str:
+    """Calculate the selected hash of the given file.
 
     :param filepath: The file path to calculate the hash.
+    :param hash_algorithm: The hash algorithm to use.
     """
 
-    # Using non-default digest size of 32 for blake2b-256
-    hasher = hashlib.blake2b(digest_size=32)
+    hasher = (
+        hashlib.blake2b(digest_size=32)
+        if hash_algorithm is PayloadArtifactsHashes.blake2b_256
+        else hashlib.new(hash_algorithm.value)
+    )
 
     # 8kB chunk size
     chunk_size_bytes = 8 * 1024
@@ -79,19 +84,30 @@ def calculate_blake2b_256(filepath: str) -> str:
     return hasher.hexdigest()
 
 
+def calculate_blake2b_256(filepath: str) -> str:
+    """Calculate the blake2b-256 hash of the given file."""
+
+    return calculate_hash(filepath, PayloadArtifactsHashes.blake2b_256)
+
+
 def create_artifact_add_payload_from_filepath(
-    filepath: str, path: Optional[str]
+    filepath: str,
+    path: Optional[str],
+    hash_algorithm: PayloadArtifactsHashes = (
+        PayloadArtifactsHashes.blake2b_256
+    ),
 ) -> Dict[str, Any]:
     """
     Create the payload for the API request of `POST api/v1/artifacts/`.
-    The blake2b-256 cryptographic hash function is used to hash the file.
+    The selected hash algorithm is used to hash the file.
 
     :param filepath: The file path to calculate the hash.
     :param path: The path defined in the metadata for the artifact.
+    :param hash_algorithm: The hash algorithm to use.
     """
 
     length: int = os.path.getsize(filepath)
-    blake2b_256_hash: str = calculate_blake2b_256(filepath)
+    artifact_hash: str = calculate_hash(filepath, hash_algorithm)
 
     if path:
         payload_path = f"{path.rstrip('/')}/{filepath.split('/')[-1]}"
@@ -103,9 +119,7 @@ def create_artifact_add_payload_from_filepath(
             Artifact(
                 info=ArtifactInfo(
                     length=length,
-                    hashes={
-                        PayloadArtifactsHashes.blake2b_256: blake2b_256_hash
-                    },
+                    hashes={hash_algorithm: artifact_hash},
                     custom=None,
                 ),
                 path=payload_path,
