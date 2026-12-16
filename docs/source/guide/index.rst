@@ -417,11 +417,15 @@ This command adds the provided artifact to the TUF Metadata using the RSTUF REST
 
     ╭─ Options ──────────────────────────────────────────────────────────────────────────────────────────────╮
     │ --path        -p  TEXT  A custom path (`TARGETPATH`) for the file, defined in the metadata.            │
+    │ --hash-algorithm      [blake2b-256|sha256]  Hash algorithm (default: blake2b-256).                     │
     │ --api-server      TEXT  URL to an RSTUF API.                                                           │
     │ --headers     -H  TEXT  Headers to include in the request. Example: 'Authorization: Bearer <token>,    │
     │                         Content-Type: application/json'                                                │
     │ --help        -h        Show this message and exit.                                                    │
     ╰──────────────────────────────────────────────────────────────────────────────────────────────────------╯
+
+The ``--hash-algorithm`` option accepts ``blake2b-256`` or ``sha256``.
+The default remains ``blake2b-256`` for compatibility.
 
 .. rstuf-cli-artifact-download
 
