@@ -1007,7 +1007,9 @@ def _configure_delegations_prompt(settings: _Settings) -> None:
                 "> Note: Custom delegations now support"
                 " nested hash-bin delegations. "
                 "Nested bins are created under a custom delegation"
-                " role, but they are always signed with the global online key."
+                " role, but they are always signed with the global online key"
+                " (the same online key used for top-level bins)"
+                " same as their parent custom role."
             )
         )
         console.print()
