@@ -1053,6 +1053,7 @@ class TestHelpers:
                 f"{_HELPERS}._select",
                 side_effect=["Online Key (use the existing)", "continue"],
             ),
+            patch(f"{_HELPERS}._prompt_nested_bins", return_value=None),
             patch(f"{_HELPERS}._print_delegation"),
         ):
 
@@ -1148,6 +1149,7 @@ class TestHelpers:
             ),
             patch(f"{_HELPERS}._threshold_prompt", return_value=1),
             patch(f"{_HELPERS}._configure_delegations_keys") as mock_conf_keys,
+            patch(f"{_HELPERS}._prompt_nested_bins", return_value=None),
         ):
 
             result = helpers._configure_delegations()
@@ -1288,6 +1290,7 @@ class TestHelpers:
                 f"{_HELPERS}._select",
                 side_effect=["Online Key (use the existing)", "continue"],
             ),
+            patch(f"{_HELPERS}._prompt_nested_bins", return_value=None),
         ):
             result = helpers._configure_delegations()
 
@@ -1319,6 +1322,7 @@ class TestHelpers:
                     "continue",  # main loop
                 ],
             ),
+            patch(f"{_HELPERS}._prompt_nested_bins", return_value=None),
         ):
             result = helpers._configure_delegations()
 
@@ -1348,6 +1352,7 @@ class TestHelpers:
                 ],
             ),
             patch(f"{_HELPERS}.Confirm.ask", return_value=True),
+            patch(f"{_HELPERS}._prompt_nested_bins", return_value=None),
         ):
             result = helpers._configure_delegations()
 
