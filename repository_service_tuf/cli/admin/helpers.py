@@ -962,16 +962,9 @@ def _configure_delegations() -> Delegations:
                     _configure_delegations_keys(delegated_role, delegations)
 
                 console.print(f"Delegated target role '{name}' configured")
-                num_nested_bins = _prompt_nested_bins(name)
-                if num_nested_bins:
-                    if delegated_role.keyids:
-                        console.print(
-                            "Nested hash-bin delegations currently require"
-                            " the global online key. Nested bins were not"
-                            " added for this role.",
-                            style="bold red",
-                        )
-                    else:
+                if not delegated_role.keyids:
+                    num_nested_bins = _prompt_nested_bins(name)
+                    if num_nested_bins:
                         delegated_role.unrecognized_fields[
                             "x-rstuf-num-bins"
                         ] = num_nested_bins
@@ -1014,9 +1007,7 @@ def _configure_delegations_prompt(settings: _Settings) -> None:
                 "> Note: Custom delegations now support"
                 " nested hash-bin delegations. "
                 "Nested bins are created under a custom delegation"
-                " role, but they are always signed with the global online key"
-                " (the same online key used for top-level bins)"
-                " same as their parent custom role."
+                " role, but they are always signed with the global online key."
             )
         )
         console.print()
@@ -1324,7 +1315,7 @@ def _prompt_nested_bins(delegation_name: str) -> Optional[int]:
     """
     prompt = (
         "Do you want further hash‑bin delegations under this "
-        f"{delegation_name} delegation (y/n)?"
+        f"{delegation_name} delegation?"
     )
     if not Confirm.ask(prompt, default=False):
         return None
