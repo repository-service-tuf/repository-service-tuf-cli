@@ -60,6 +60,39 @@ class TestAPIClient:
             )
         ]
 
+    @pytest.mark.parametrize("suffix", ["", "/"])
+    def test_send_payload_put(self, monkeypatch, test_context, suffix):
+        settings = test_context["settings"]
+        settings.SERVER = f"https://rstuf.example.com{suffix}"
+        settings.HEADERS = {"Authorization": "Bearer token"}
+        payload = {"settings": {"expiration": {"timestamp": 3}}}
+        message = "Settings successfully submitted."
+        requests = Mock()
+        requests.put.return_value.status_code = 202
+        requests.put.return_value.json.return_value = {
+            "message": message,
+            "data": {"task_id": "abc"},
+        }
+        monkeypatch.setattr(api_client, "requests", requests)
+
+        task_id = api_client.send_payload(
+            settings,
+            api_client.URL.CONFIG.value,
+            payload,
+            message,
+            "Settings",
+            method=api_client.Methods.PUT,
+        )
+
+        assert task_id == "abc"
+        requests.put.assert_called_once_with(
+            "https://rstuf.example.com/api/v1/config/",
+            json=payload,
+            data=None,
+            headers=settings.HEADERS,
+            timeout=300,
+        )
+
     def test_request_server_delete(self):
         fake_response = pretend.stub(
             status_code=200,

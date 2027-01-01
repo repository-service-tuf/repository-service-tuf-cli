@@ -101,6 +101,7 @@ It executes administrative commands to the Repository Service for TUF.
     │ import-artifacts                 Import artifacts information from exported CSV file and send it to RSTUF API deployment.  │
     │ metadata                         Metadata management.                                                                      │
     │ send                             Send a payload to an existing RSTUF API deployment                                        │
+    │ settings                         View and update the expiration policy for online roles.                                   │
     ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 
@@ -145,6 +146,44 @@ There are four steps in the ceremony.
 
     We recommend running the ``rstuf admin ceremony`` to simulate and check
     the details of the instructions. It is more detailed.
+
+
+.. rstuf-cli-admin-settings
+
+Repository settings (``settings``)
+----------------------------------
+
+Run ``rstuf admin settings`` to see how many days each online role's
+metadata stays valid. The command uses ``SERVER`` from your configuration
+file, or you can specify the API server on the command line.
+
+.. code:: console
+
+    $ rstuf admin --api-server https://api.rstuf.example.com settings
+
+The table shows the current policy for ``timestamp``, ``snapshot``,
+``targets`` (when signed online), and ``bins`` (when configured).
+Press Enter at the first prompt to leave the settings unchanged.
+
+To change a policy, answer ``y`` and enter a positive number of days for
+each role you want to update. Press Enter to keep a role's current value.
+For example, to change only the snapshot policy from one day to seven days,
+answer the prompts as follows.
+
+.. code:: console
+
+    Change the expiration policy? [y/n] (n): y
+    Days until expiry for timestamp (1):
+    Days until expiry for snapshot (1): 7
+    Days until expiry for targets (365):
+    Days until expiry for bins (1):
+    snapshot (days): 1 → 7
+    Apply these changes? [y/n] (n): y
+
+The CLI submits only the changes you confirm and waits for the task to
+finish. The new policy takes effect the next time the repository signs
+metadata for the affected roles. To change the expiration date of
+``root``, use ``rstuf admin metadata update``.
 
 
 .. rstuf-cli-admin-metadata
