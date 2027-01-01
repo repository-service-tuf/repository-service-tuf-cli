@@ -28,6 +28,14 @@ repository\_service\_tuf.cli.artifact.download module
    :show-inheritance:
    :undoc-members:
 
+repository\_service\_tuf.cli.artifact.info module
+-------------------------------------------------
+
+.. automodule:: repository_service_tuf.cli.artifact.info
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 repository\_service\_tuf.cli.artifact.repository module
 -------------------------------------------------------
 

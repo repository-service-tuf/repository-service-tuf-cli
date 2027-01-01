@@ -379,7 +379,8 @@ See the below CSV file example:
 Artifact Management (``artifact``)
 ==================================
 
-Manages artifacts using the RSTUF REST API.
+Manage artifacts through the RSTUF REST API and inspect or download them
+using TUF metadata.
 
 .. code::
 
@@ -396,6 +397,7 @@ Manages artifacts using the RSTUF REST API.
     │ add                       Add artifacts to the TUF metadata.                                                          │
     │ delete                    Delete artifacts to the TUF metadata.                                                       │
     │ download                  Downloads artifacts to the TUF metadata.                                                    │
+    │ info                      Show verified TUF metadata without downloading the artifact.                                │
     │ repository                Repository management.                                                                      │
     ╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
@@ -448,6 +450,47 @@ This command allows downloading an artifact from a provided repository using the
     │ --directory-prefix  -P  TEXT  A prefix for the download dir.                                     │
     │ --help              -h        Show this message and exit.                                        │
     ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+.. rstuf-cli-artifact-info
+
+Artifact Information (``info``)
+-------------------------------
+
+Use ``rstuf artifact info`` to check an artifact's size and hashes before
+downloading it. The command refreshes and verifies TUF metadata, including
+delegated targets. It does not need an artifacts URL or download the file.
+
+If you have a current repository, supply the path recorded in its metadata.
+
+.. code-block:: console
+
+    $ rstuf artifact info packages/hello.txt
+    {
+      "length": 14,
+      "hashes": {
+        "sha256": "d9014c4624844aa5bac314773d6b689ad467fa4e1d1a50a1b8a99d5a95f72ff5"
+      },
+      "custom": {
+        "version": "1.0"
+      },
+      "path": "packages/hello.txt"
+    }
+
+The JSON output includes the path, length in bytes, all published hashes and
+any custom metadata. You can pipe it to tools such as ``jq``.
+
+To specify a repository on the command line, use ``--metadata-url`` (``-m``)
+and ``--root`` (``-r``). The root can be a local file or a URL. These options
+override the corresponding settings in the current repository.
+
+.. code-block:: console
+
+    $ rstuf artifact info -m https://example.org/metadata -r root.json packages/hello.txt
+
+When you run the command without a config file or ``--root``, it uses the
+cached root for that metadata URL. If there is no cached root, it fetches
+``1.root.json`` from the repository and writes a trust-on-first-use notice
+to standard error.
 
 .. rstuf-cli-artifact-repository
 
