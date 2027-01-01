@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 import requests
 import rich_click as click
@@ -30,6 +30,7 @@ class URL(Enum):
 class Methods(Enum):
     GET = "get"
     POST = "post"
+    PUT = "put"
     DELETE = "delete"
 
 
@@ -41,41 +42,28 @@ def request_server(
     data: Optional[Dict[str, Any]] = None,
     headers: Optional[Dict[str, str]] = None,
 ) -> requests.Response:
+    request: Callable[..., requests.Response]
+    if method == Methods.GET:
+        request = requests.get
+    elif method == Methods.POST:
+        request = requests.post
+    elif method == Methods.PUT:
+        request = requests.put
+    elif method == Methods.DELETE:
+        request = requests.delete
+    else:
+        raise ValueError("Internal Error. Invalid HTTP/S Method.")
+
     try:
-        if method == Methods.GET:
-            response = requests.get(
-                f"{server}/{url}",
-                json=payload,
-                data=data,
-                headers=headers,
-                timeout=300,
-            )
-
-        elif method == Methods.POST:
-            response = requests.post(
-                f"{server}/{url}",
-                json=payload,
-                data=data,
-                headers=headers,
-                timeout=300,
-            )
-
-        elif method == Methods.DELETE:
-            response = requests.delete(
-                f"{server}/{url}",
-                json=payload,
-                data=data,
-                headers=headers,
-                timeout=300,
-            )
-
-        else:
-            raise ValueError("Internal Error. Invalid HTTP/S Method.")
-
+        return request(
+            f"{server}/{url}",
+            json=payload,
+            data=data,
+            headers=headers,
+            timeout=300,
+        )
     except ConnectionError:
         raise click.ClickException(f"Failed to connect to {server}")
-
-    return response
 
 
 def bootstrap_status(settings: LazySettings) -> Dict[str, Any]:
@@ -199,6 +187,7 @@ def send_payload(
     expected_msg: str,
     command_name: str,
     expected_status_code: Optional[int] = 202,
+    method: Methods = Methods.POST,
 ) -> str:
     """
     Send 'payload' to a given 'settings.SERVER'.
@@ -210,13 +199,14 @@ def send_payload(
         expected_msg: expected message to receive as a response to the request
         command_name: name of the command sending the payload, used for logging
         expected_status_code: [Optional] expected status code. Default: 202
+        method: HTTP method used to submit the task.
     Returns:
         Task id of the job sending the payload.
     """
     response = request_server(
         settings.SERVER,
         url,
-        Methods.POST,
+        method,
         payload,
         headers=settings.HEADERS,
     )
