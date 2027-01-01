@@ -60,9 +60,10 @@ class TestAPIClient:
             )
         ]
 
-    def test_send_payload_put(self, monkeypatch, test_context):
+    @pytest.mark.parametrize("suffix", ["", "/"])
+    def test_send_payload_put(self, monkeypatch, test_context, suffix):
         settings = test_context["settings"]
-        settings.SERVER = "https://rstuf.example.com"
+        settings.SERVER = f"https://rstuf.example.com{suffix}"
         settings.HEADERS = {"Authorization": "Bearer token"}
         payload = {"settings": {"expiration": {"timestamp": 3}}}
         message = "Settings successfully submitted."

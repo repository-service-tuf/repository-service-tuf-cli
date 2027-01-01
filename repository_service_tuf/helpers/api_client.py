@@ -56,7 +56,7 @@ def request_server(
 
     try:
         return request(
-            f"{server}/{url}",
+            f"{server.rstrip('/')}/{url}",
             json=payload,
             data=data,
             headers=headers,
