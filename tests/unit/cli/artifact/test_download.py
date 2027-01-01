@@ -536,7 +536,7 @@ class TestDownloadArtifacInteractionWithConfig:
         )
         assert test_result.exit_code == 1
         assert (
-            "No reposotiroes listed in the config file" in test_result.stderr
+            "No repositories listed in the config file" in test_result.stderr
         )
 
     def test_download_command_and_no_root_param(
@@ -624,7 +624,7 @@ class TestDownloadArtifacInteractionWithConfig:
             obj=test_context,
         )
         assert test_result.exit_code == 1
-        assert "Trusted root is not cofigured." in test_result.stderr
+        assert "Trusted root is not configured." in test_result.stderr
 
 
 class TestDownloadArtifactOptions:
@@ -636,6 +636,10 @@ class TestDownloadArtifactOptions:
 
         actual = download._decode_trusted_root(trusted_root)
         assert want == actual
+
+    def test_invalid_configured_root(self):
+        with pytest.raises(click.ClickException, match="Invalid trusted root"):
+            download._decode_trusted_root("not base64")
 
     def test_build_metadata_dir(self, monkeypatch):
         metadata_url = "http://example.org"
@@ -734,6 +738,27 @@ class TestDownloadArtifactOptions:
         assert fake_load_url.calls == [
             pretend.call("http://example.com/root.json")
         ]
+
+    @pytest.mark.parametrize("cached_path", [None, "down/file.txt"])
+    def test_download_uses_verified_target(self, cached_path):
+        with patch(f"{SRC_PATH}.Updater") as updater_cls:
+            updater = updater_cls.return_value
+            updater.find_cached_target.return_value = cached_path
+            download._perform_tuf_ngclient_download_artifact(
+                METADATA_URL,
+                "dir",
+                ARTIFACT_URL,
+                ARTIFACT_NAME,
+                "down",
+                UpdaterConfig(),
+                None,
+            )
+
+        updater.refresh.assert_called_once_with()
+        updater.get_targetinfo.assert_called_once_with(ARTIFACT_NAME)
+        target = updater.get_targetinfo.return_value
+        updater.find_cached_target.assert_called_once_with(target)
+        updater.download_target.assert_called_once_with(target)
 
     def test_perform_tuf_ngclient_download_artifact_repository_error(
         self, monkeypatch

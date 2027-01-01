@@ -4,7 +4,6 @@
 
 
 import base64
-import json
 import os
 from hashlib import sha256
 from pathlib import Path
@@ -13,29 +12,79 @@ from urllib import error, request
 from urllib.parse import urlparse
 
 from click import Context
-from tuf.api.exceptions import (
-    DownloadError,
-    RepositoryError,
-    UnsignedMetadataError,
-)
-from tuf.api.metadata import Metadata, Root
+from tuf.api.exceptions import DownloadError, RepositoryError
+from tuf.api.metadata import Metadata, Root, TargetFile
 from tuf.ngclient import Updater, UpdaterConfig
 
 from repository_service_tuf.cli import click, console
 from repository_service_tuf.cli.artifact import artifact
 
+root_option = click.option(
+    "-r",
+    "--root",
+    help="Initial trusted root file or URL. Defaults to Trust-On-First-Use.",
+)
+metadata_url_option = click.option(
+    "-m", "--metadata-url", help="TUF metadata repository URL."
+)
 
-def _decode_trusted_root(root) -> str:
-    root_encoded = bytes(root, "utf-8")
-    return base64.b64decode(root_encoded).decode("utf-8")
+
+def _decode_trusted_root(root: str) -> str:
+    try:
+        return base64.b64decode(root, validate=True).decode("utf-8")
+    except (ValueError, TypeError) as e:
+        raise click.ClickException(
+            "Invalid trusted root in config file"
+        ) from e
+
+
+def get_repository(context: Context) -> dict:
+    """Return the current repository settings, if a config file is in use."""
+    config = context.obj.get("config")
+    if not config or not os.path.isfile(config):
+        return {}
+
+    settings = context.obj["settings"]
+    current = settings.get("CURRENT_REPOSITORY")
+    if not current:
+        raise click.ClickException("Please specify current repository")
+
+    repositories = settings.get("REPOSITORIES")
+    if not repositories:
+        raise click.ClickException("No repositories listed in the config file")
+
+    repository = repositories.get(current)
+    if not repository:
+        raise click.ClickException(
+            f"Repository {current} is missing in the configuration file"
+        )
+    return repository
+
+
+def get_metadata_options(
+    repository: dict, metadata_url: str | None, root: str | None
+) -> tuple[str, str | None]:
+    """Use repository defaults for options omitted on the command line."""
+    metadata_url = metadata_url or repository.get("metadata_url")
+    if not metadata_url:
+        raise click.ClickException("Please specify metadata url")
+
+    if repository and not root:
+        trusted_root = repository.get("trusted_root")
+        if not trusted_root:
+            raise click.ClickException(
+                "Trusted root is not configured. Set it in the config file "
+                "or pass --root."
+            )
+        root = _decode_trusted_root(trusted_root)
+    return metadata_url, root
 
 
 def _check_root(root: bytes) -> None:
     try:
-        root_json = json.loads(root.decode("utf-8"))
-        root_md: Metadata[Root] = Metadata.from_dict(root_json)
+        root_md: Metadata[Root] = Metadata.from_bytes(root)
         root_md.verify_delegate(Root.type, root_md)
-    except (UnsignedMetadataError, ValueError, json.JSONDecodeError) as e:
+    except (RepositoryError, ValueError, TypeError) as e:
         raise click.ClickException(
             f"Invalid trusted root metadata: {e}"
         ) from e
@@ -133,6 +182,17 @@ def _init_tofu(metadata_url: str) -> None:
     )
 
 
+def get_target_info(updater: Updater, artifact_name: str) -> TargetFile:
+    """Look up an artifact in refreshed, verified TUF metadata."""
+    updater.refresh()
+    target = updater.get_targetinfo(artifact_name)
+    if target is None:
+        raise click.ClickException(
+            f"Artifact {artifact_name} not trusted by TUF repository"
+        )
+    return target
+
+
 def _perform_tuf_ngclient_download_artifact(
     metadata_url: str,
     metadata_dir: str,
@@ -151,25 +211,13 @@ def _perform_tuf_ngclient_download_artifact(
             config=config,
             bootstrap=bootstrap,
         )
-        updater.refresh()
-
-        # Annotating, as it's an external method we don't want to test
-
-        info = updater.get_targetinfo(artifact_name)  # pragma: no cover
-
-        if info is None:  # pragma: no cover
-            raise click.ClickException(
-                f"Artifact {artifact_name} not trusted by TUF repository"
-            )
-
-        path = updater.find_cached_target(info)  # pragma: no cover
-        if path:  # pragma: no cover
+        info = get_target_info(updater, artifact_name)
+        path = updater.find_cached_target(info)
+        if path:
             console.print(f"Artifact is available in {path}")
 
-        path = updater.download_target(info)  # pragma: no cover
-        console.print(  # pragma: no cover
-            f"Artifact downloaded and available in {path}"
-        )
+        path = updater.download_target(info)
+        console.print(f"Artifact downloaded and available in {path}")
 
     except (OSError, RepositoryError, DownloadError) as e:
         raise click.FileError(
@@ -178,16 +226,13 @@ def _perform_tuf_ngclient_download_artifact(
 
 
 def _download_artifact(
-    metadata_url: Optional[str],
+    metadata_url: str,
     artifacts_url: Optional[str],
     hash_prefix: Optional[bool],
     directory_prefix: Optional[str],
     artifact_name: str,
     root: Optional[str],
 ) -> None:
-    if metadata_url is None:
-        raise click.ClickException("Please specify metadata url")
-
     metadata_dir = _build_metadata_dir(metadata_url)
 
     if artifacts_url is None:
@@ -228,23 +273,8 @@ def _download_artifact(
 
 
 @artifact.command()
-@click.option(
-    "-r",
-    "--root",
-    help=(
-        "A metadata URL to the initial trusted root or a local file. If not"
-        "given, it will use Trust-On-First-Use."
-    ),
-    type=str,
-    default=None,
-)
-@click.option(
-    "-m",
-    "--metadata-url",
-    help="TUF Metadata repository URL.",
-    type=str,
-    default=None,
-)
+@root_option
+@metadata_url_option
 @click.option(
     "-a",
     "--artifacts-url",
@@ -280,54 +310,13 @@ def download(
     Downloads artifacts to the TUF metadata.
     """
 
-    rstuf_config = context.obj.get("settings")
-
-    if context.obj.get("config") and os.path.isfile(context.obj.get("config")):
-        repository = rstuf_config.get("CURRENT_REPOSITORY")
-        # Overwriting the config if a flag is passed
-        # or using it as default instead
-        if not repository:
-            raise click.ClickException("Please specify current repository")
-        if not rstuf_config.get("REPOSITORIES"):
-            raise click.ClickException(
-                "No reposotiroes listed in the config file"
-            )
-        if not rstuf_config["REPOSITORIES"].get(repository):
-            raise click.ClickException(
-                f"Repository {repository} is missing in the "
-                "configuration file"
-            )
-        if not artifacts_url:
-            artifacts_url = rstuf_config["REPOSITORIES"][repository].get(
-                "artifact_base_url"
-            )
-        if not metadata_url:
-            metadata_url = rstuf_config["REPOSITORIES"][repository].get(
-                "metadata_url"
-            )
-        if not hash_prefix:
-            hash_prefix = rstuf_config["REPOSITORIES"][repository].get(
-                "hash_prefix", False
-            )
-        if not directory_prefix:
-            directory_prefix = rstuf_config["REPOSITORIES"][repository].get(
-                "download_dir"
-            )
-        if not root:
-            root = rstuf_config["REPOSITORIES"][repository].get("trusted_root")
-            if not root:
-                raise click.ClickException(
-                    "Trusted root is not cofigured. "
-                    "You should either add it to your config file, "
-                    "or use the download commang without a config file"
-                )
-            root = _decode_trusted_root(root)  # pragma: no cover
-
+    repository = get_repository(context)
+    metadata_url, root = get_metadata_options(repository, metadata_url, root)
     _download_artifact(
         metadata_url,
-        artifacts_url,
-        hash_prefix,
-        directory_prefix,
+        artifacts_url or repository.get("artifact_base_url"),
+        hash_prefix or repository.get("hash_prefix", False),
+        directory_prefix or repository.get("download_dir"),
         artifact_name,
         root,
     )
