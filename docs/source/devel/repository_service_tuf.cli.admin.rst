@@ -38,6 +38,14 @@ repository\_service\_tuf.cli.admin.import\_artifacts module
    :show-inheritance:
    :undoc-members:
 
+repository\_service\_tuf.cli.admin.settings module
+--------------------------------------------------
+
+.. automodule:: repository_service_tuf.cli.admin.settings
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 Module contents
 ---------------
 
